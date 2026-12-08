@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TP Assembleur — Initiation sous Windows</title>
+  <style>
+    :root {
+      --blue: #1769aa; --blue-light: #eaf3fc; --ink: #202833;
+      --muted: #596675; --border: #d8e0e8; --bg: #f5f7fa;
+      --green: #e9f7ef; --orange: #fff4e5; --code: #17212b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink);
+      font: 16px/1.65 "Segoe UI", Arial, sans-serif; }
+    main { max-width: 980px; margin: 28px auto; padding: 0 18px 40px; }
+    header { background: linear-gradient(135deg,#145a9c,#2584c7); color: white;
+      padding: 28px; border-radius: 14px; margin-bottom: 22px; }
+    header h1 { margin: 0 0 8px; font-size: 1.8rem; }
+    header p { margin: 0; opacity: .95; }
+    section { background: white; padding: 22px 24px; border: 1px solid var(--border);
+      border-radius: 12px; margin: 16px 0; }
+    h2 { color: var(--blue); margin: 0 0 12px; font-size: 1.35rem; }
+    h3 { margin: 18px 0 8px; font-size: 1.05rem; }
+    .goal, .tip, .warning { padding: 12px 15px; border-radius: 8px; margin: 12px 0; }
+    .goal { background: var(--blue-light); border-left: 4px solid var(--blue); }
+    .tip { background: var(--green); border-left: 4px solid #25834b; }
+    .warning { background: var(--orange); border-left: 4px solid #e49a25; }
+    code { background: #eef2f6; padding: 2px 5px; border-radius: 4px; }
+    pre { background: var(--code); color: #edf4fa; padding: 16px; border-radius: 9px;
+      overflow-x: auto; line-height: 1.5; }
+    pre code { background: transparent; padding: 0; color: inherit; }
+    ol, ul { padding-left: 24px; }
+    .steps li { margin: 9px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+    th, td { border: 1px solid var(--border); padding: 9px 11px; text-align: left; }
+    th { background: #f0f5fa; }
+    .task { border-left: 4px solid #75a9d6; padding-left: 14px; margin: 16px 0; }
+    .answerline { display: block; border-bottom: 1px dashed #9eabb8; height: 28px; margin: 6px 0 12px; }
+    .blank { color: #e49a25; font-weight: bold; }
+    a { color: #1265a5; }
+    footer { text-align: center; color: var(--muted); padding: 20px; font-size: .9rem; }
+    @media print { body { background: white; } main { margin: 0; max-width: none; }
+      section { break-inside: avoid; box-shadow: none; } header { print-color-adjust: exact; } }
+  </style>
+</head>
+<body>
+<main>
+<header>
+  <h1>TP : Introduction à la programmation assembleur</h1>
+  <p>Environnement Windows · Visual Studio Code · NASM · MinGW-w64 (GCC)</p>
+</header>
+
+<section>
+  <h2>Présentation</h2>
+  <p>Ce TP propose une première prise en main de la programmation assembleur.
+  Les exercices permettent de découvrir les registres, les instructions de transfert,
+  les opérations arithmétiques et l'exécution d'un programme.</p>
+  <div class="goal"><strong>Objectifs :</strong>
+    <ul>
+      <li>Installer et vérifier les outils de développement sous Windows.</li>
+      <li>Créer, assembler, compiler (lier) et exécuter un programme assembleur.</li>
+      <li>Comprendre les registres et les instructions <code>MOV</code>, <code>ADD</code> et <code>SUB</code>.</li>
+      <li>Observer les résultats des opérations dans un registre puis à l'écran.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>1. Préparer l'environnement de travail</h2>
+  <h3>Outils nécessaires</h3>
+  <ul>
+    <li><strong>Visual Studio Code</strong> : éditeur pour écrire le code.</li>
+    <li><strong>NASM</strong> : assembleur qui transforme le fichier source en fichier objet.</li>
+    <li><strong>MinGW-w64 / GCC</strong> : outil de liaison qui produit l'exécutable Windows (.exe).</li>
+  </ul>
+  <h3>Étape 1 — Installer Visual Studio Code</h3>
+  <p>Téléchargez et installez VS Code depuis :
+  <a href="https://code.visualstudio.com/" target="_blank" rel="noopener">code.visualstudio.com</a>.</p>
+  <h3>Étape 2 — Installer NASM</h3>
+  <ol class="steps">
+    <li>Ouvrez le site officiel : <a href="https://www.nasm.us/" target="_blank" rel="noopener">nasm.us</a>.</li>
+    <li>Téléchargez l'installateur Windows 64 bits (x64), puis installez NASM.</li>
+    <li>Si l'installateur propose d'ajouter NASM au <strong>PATH</strong>, activez cette option.
+      Sinon, ajoutez le dossier contenant <code>nasm.exe</code> à la variable d'environnement PATH.</li>
+  </ol>
+  <h3>Étape 3 — Installer GCC (MinGW-w64)</h3>
+  <ol class="steps">
+    <li>Obtenez une distribution MinGW-w64, par exemple depuis
+      <a href="https://www.mingw-w64.org/" target="_blank" rel="noopener">mingw-w64.org</a>
+      ou <a href="https://winlibs.com/" target="_blank" rel="noopener">WinLibs</a>.</li>
+    <li>Installez ou décompressez la distribution.</li>
+    <li>Ajoutez le dossier <code>bin</code> de MinGW-w64 au PATH. Ce dossier contient normalement <code>gcc.exe</code>.</li>
+    <li>Fermez et rouvrez le terminal après la modification du PATH.</li>
+  </ol>
+  <div class="tip"><strong>Vérification :</strong> dans le terminal Windows (PowerShell ou CMD), exécutez :
+    <pre><code>nasm -v
+gcc --version</code></pre>
+    Les deux commandes doivent afficher leur version. Si Windows indique que la commande est inconnue,
+    vérifiez le PATH puis rouvrez le terminal.</div>
+</section>
+
+<section>
+  <h2>2. Créer le dossier du TP dans VS Code</h2>
+  <ol class="steps">
+    <li>Créez un dossier nommé <code>TP_Assembler</code>, par exemple dans Documents.</li>
+    <li>Dans VS Code, choisissez <strong>File → Open Folder</strong> et ouvrez ce dossier.</li>
+    <li>Créez un fichier nommé <code>addition.asm</code>.</li>
+    <li>Ouvrez le terminal intégré : <strong>Terminal → New Terminal</strong> (raccourci généralement <code>Ctrl + `</code>).</li>
+  </ol>
+  <div class="tip">Les commandes ci-dessous sont à exécuter dans le terminal VS Code, ouvert dans le dossier du TP.
+  Pour Windows, utilisez le format objet <code>win64</code>.</div>
+</section>
+
+<section>
+  <h2>3. Exercice 1 — Premier programme : afficher un message</h2>
+  <div class="task"><strong>Objectif :</strong> assembler et exécuter un programme minimal qui affiche un message.</div>
+  <p>Dans <code>hello.asm</code>, saisissez le code :</p>
+  <pre><code>extern printf
+global main
+
+section .data
+    message db "Bonjour, assembleur !", 10, 0
+
+section .text
+main:
+    lea rcx, [rel message]      ; 1er argument : adresse du message
+    call printf
+    ret</code></pre>
+  <h3>Comprendre le code</h3>
+  <table>
+    <tr><th>Élément</th><th>Rôle</th></tr>
+    <tr><td><code>extern printf</code></td><td>Déclare la fonction d'affichage fournie par la bibliothèque C.</td></tr>
+    <tr><td><code>global main</code></td><td>Rend le point d'entrée <code>main</code> accessible au linker.</td></tr>
+    <tr><td><code>section .data</code></td><td>Zone qui contient les données initialisées.</td></tr>
+    <tr><td><code>db</code></td><td>Déclare une suite d'octets (ici une chaîne terminée par 0).</td></tr>
+    <tr><td><code>section .text</code></td><td>Zone qui contient les instructions exécutables.</td></tr>
+    <tr><td><code>lea rcx, [rel message]</code></td><td>Place l'adresse de la chaîne dans RCX, premier argument sous Windows x64.</td></tr>
+    <tr><td><code>call printf</code></td><td>Appelle la fonction d'affichage.</td></tr>
+    <tr><td><code>ret</code></td><td>Retourne à l'appelant.</td></tr>
+  </table>
+  <h3>Assembler, lier et exécuter</h3>
+  <p>Enregistrez le fichier sous <code>hello.asm</code>, puis dans le terminal :</p>
+  <pre><code>nasm -f win64 hello.asm -o hello.obj
+gcc hello.obj -o hello.exe
+.\hello.exe</code></pre>
+  <p><strong>Résultat attendu :</strong></p>
+  <pre><code>Bonjour, assembleur !</code></pre>
+  <div class="warning"><strong>À retenir :</strong> NASM produit un fichier objet (<code>.obj</code>).
+  GCC lie ce fichier avec les bibliothèques nécessaires et crée l'exécutable (<code>.exe</code>).
+  Ce sont deux étapes différentes.</div>
+</section>
+
+<section>
+  <h2>4. Exercice 2 — Découvrir les registres et MOV</h2>
+  <div class="task"><strong>Objectif :</strong> transférer une valeur dans un registre et afficher sa valeur.</div>
+  <p>Les registres sont de petites zones de stockage intégrées au processeur.
+  Dans cet exercice, nous utiliserons le registre <code>EAX</code> (32 bits).</p>
+  <p>Créez <code>registre.asm</code> avec le code suivant, puis observez l'instruction <code>MOV</code> :</p>
+  <pre><code>extern printf
+global main
+
+section .data
+    format db "Valeur de EAX = %d", 10, 0
+
+section .text
+main:
+    mov eax, 12                 ; placer 12 dans EAX
+    lea rcx, [rel format]       ; adresse du format
+    mov edx, eax                ; valeur à afficher (2e argument)
+    call printf
+    ret</code></pre>
+  <p>Compilez et exécutez :</p>
+  <pre><code>nasm -f win64 registre.asm -o registre.obj
+gcc registre.obj -o registre.exe
+.\registre.exe</code></pre>
+  <p>Sortie attendue : <code>Valeur de EAX = 12</code>.</p>
+  <h3>À faire</h3>
+  <ol>
+    <li>Remplacez 12 par 25. Que change le résultat affiché ?</li>
+    <li>Remplacez l'instruction par <code>mov eax, 7</code>. Exécutez à nouveau.</li>
+    <li>Expliquez en une phrase le rôle de <code>MOV</code>.</li>
+  </ol>
+  <p><strong>Réponse :</strong> <span class="answerline"></span></p>
+</section>
+
+<section>
+  <h2>5. Exercice 3 — Addition : A + B</h2>
+  <div class="task"><strong>Objectif :</strong> utiliser les instructions <code>MOV</code> et <code>ADD</code> pour calculer une somme.</div>
+  <p>On souhaite calculer <strong>A = 5</strong>, <strong>B = 3</strong>, donc <strong>A + B = 8</strong>.</p>
+  <h3>Code à compléter</h3>
+  <p>Deux mots-clés manquent (signalés par <span class="blank">???</span>). Remplacez-les par
+  <code>mov</code> ou <code>add</code> selon le rôle de chaque ligne.</p>
+  <pre><code>extern printf
+global main
+
+section .data
+    A       dd 5
+    B       dd 3
+    format  db "A + B = %d", 10, 0
+
+section .text
+main:
+    <span class="blank">???</span> eax, [A]                ; EAX reçoit A
+    <span class="blank">???</span> eax, [B]                ; EAX = EAX + B
+
+    lea rcx, [rel format]       ; adresse du texte de format
+    mov edx, eax                ; résultat comme 2e argument
+    call printf                 ; afficher le résultat
+
+    ret</code></pre>
+  <h3>Réponses attendues</h3>
+  <p>Ligne 1 : <span class="answerline"></span></p>
+  <p>Ligne 2 : <span class="answerline"></span></p>
+  <h3>Explication pas à pas (une fois complété)</h3>
+  <table>
+    <tr><th>Instruction</th><th>Action</th><th>Valeur de EAX</th></tr>
+    <tr><td><code>mov eax, [A]</code></td><td>Charge A dans EAX.</td><td>5</td></tr>
+    <tr><td><code>add eax, [B]</code></td><td>Ajoute B au contenu de EAX.</td><td>5 + 3 = 8</td></tr>
+    <tr><td><code>mov edx, eax</code></td><td>Prépare la valeur à transmettre à printf.</td><td>8</td></tr>
+  </table>
+  <h3>Compilation et exécution</h3>
+  <pre><code>nasm -f win64 addition.asm -o addition.obj
+gcc addition.obj -o addition.exe
+.\addition.exe</code></pre>
+  <p><strong>Résultat attendu :</strong></p>
+  <pre><code>A + B = 8</code></pre>
+  <h3>À faire</h3>
+  <ol>
+    <li>Modifiez A en 10 et B en 20. Vérifiez le résultat.</li>
+    <li>Modifiez A en 100 et B en 50.</li>
+    <li>Sans exécuter, prévoyez le résultat pour A = 15 et B = 7, puis testez.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>6. Exercice 4 — Soustraction : A − B</h2>
+  <div class="task"><strong>Objectif :</strong> découvrir l'instruction <code>SUB</code>.</div>
+  <p>Reprenez le programme de l'exercice 3 et remplacez l'instruction <code>ADD</code> par <code>SUB</code>.</p>
+  <p>Deux mots-clés manquent à nouveau (signalés par <span class="blank">???</span>).
+  Complétez le code avec <code>mov</code> ou <code>sub</code>.</p>
+  <pre><code>extern printf
+global main
+
+section .data
+    A       dd 15
+    B       dd 6
+    format  db "A - B = %d", 10, 0
+
+section .text
+main:
+    <span class="blank">???</span> eax, [A]                ; EAX reçoit A
+    <span class="blank">???</span> eax, [B]                ; EAX = EAX - B
+
+    lea rcx, [rel format]       ; adresse du texte de format
+    mov edx, eax                ; résultat comme 2e argument
+    call printf                 ; afficher le résultat
+
+    ret</code></pre>
+  <h3>Réponses attendues</h3>
+  <p>Ligne 1 : <span class="answerline"></span></p>
+  <p>Ligne 2 : <span class="answerline"></span></p>
+  <p><strong>Résultat attendu :</strong> <code>A - B = 9</code></p>
+  <h3>À faire</h3>
+  <ol>
+    <li>Testez A = 20 et B = 4.</li>
+    <li>Testez A = 4 et B = 20. Observez le résultat affiché et discutez de la représentation des nombres négatifs en binaire.</li>
+    <li>Expliquez la différence entre <code>ADD</code> et <code>SUB</code>.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>7. Exercice 5 — Travail autonome</h2>
+  <div class="task"><strong>Objectif :</strong> réutiliser les instructions étudiées sans recopier un programme complet.</div>
+  <p>Écrivez un programme nommé <code>calcul.asm</code> qui définit deux nombres A et B, puis affiche :</p>
+  <ul>
+    <li>La somme A + B</li>
+    <li>La différence A − B</li>
+  </ul>
+  <p>Valeurs de test : A = 18 et B = 5.</p>
+  <div class="tip"><strong>Indications :</strong>
+    <ol>
+      <li>Déclarez les deux variables dans <code>.data</code> avec <code>dd</code>.</li>
+      <li>Pour chaque opération, chargez A dans EAX.</li>
+      <li>Utilisez <code>ADD</code> pour la somme et <code>SUB</code> pour la différence.</li>
+      <li>Utilisez deux formats d'affichage et appelez <code>printf</code> pour chaque résultat.</li>
+      <li>Assemblez, liez et exécutez le programme.</li>
+    </ol>
+  </div>
+  <p><strong>Prévision avant exécution :</strong></p>
+  <p>A + B = <span class="answerline"></span></p>
+  <p>A − B = <span class="answerline"></span></p>
+</section>
+
+<section>
+  <h2>8. Synthèse : instructions abordées</h2>
+  <table>
+    <tr><th>Instruction / directive</th><th>Signification</th><th>Exemple</th></tr>
+    <tr><td><code>MOV</code></td><td>Copier une donnée vers une destination.</td><td><code>mov eax, 5</code></td></tr>
+    <tr><td><code>ADD</code></td><td>Additionner une valeur.</td><td><code>add eax, 3</code></td></tr>
+    <tr><td><code>SUB</code></td><td>Soustraire une valeur.</td><td><code>sub eax, 2</code></td></tr>
+    <tr><td><code>LEA</code></td><td>Charger une adresse dans un registre.</td><td><code>lea rcx, [rel message]</code></td></tr>
+    <tr><td><code>CALL</code></td><td>Appeler une fonction.</td><td><code>call printf</code></td></tr>
+    <tr><td><code>RET</code></td><td>Retourner à l'appelant.</td><td><code>ret</code></td></tr>
+    <tr><td><code>DB</code></td><td>Déclarer des octets.</td><td><code>message db "Salut", 0</code></td></tr>
+    <tr><td><code>DD</code></td><td>Déclarer une donnée de 4 octets (doubleword).</td><td><code>A dd 5</code></td></tr>
+  </table>
+  <div class="tip"><strong>Rappel de la chaîne de production :</strong><br>
+    Code source <code>.asm</code> → NASM → fichier objet <code>.obj</code> → GCC (liaison) → exécutable <code>.exe</code> → lancement dans le terminal.
+  </div>
+</section>
+
+<section>
+  <h2>9. En cas de problème</h2>
+  <ul>
+    <li><strong>« nasm n'est pas reconnu » :</strong> NASM n'est pas dans PATH. Vérifiez le dossier d'installation et redémarrez VS Code.</li>
+    <li><strong>« gcc n'est pas reconnu » :</strong> le dossier <code>bin</code> de MinGW-w64 doit être ajouté au PATH.</li>
+    <li><strong>Erreur de format :</strong> utilisez <code>-f win64</code> pour le format objet Windows 64 bits.</li>
+    <li><strong>Erreur de lien :</strong> vérifiez que GCC/MinGW-w64 est installé et que vous avez utilisé la commande GCC après NASM.</li>
+    <li><strong>Le fichier n'est pas trouvé :</strong> vérifiez que le terminal est dans le dossier contenant le fichier source (<code>cd</code> pour changer de dossier, <code>dir</code> pour afficher son contenu).</li>
+  </ul>
+</section>
+
+<footer>TP d'initiation à l'assembleur · Windows 64 bits · NASM</footer>
+</main>
+</body>
+</html>
