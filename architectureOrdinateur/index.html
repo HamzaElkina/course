@@ -37,7 +37,6 @@
     th { background: #f0f5fa; }
     .task { border-left: 4px solid #75a9d6; padding-left: 14px; margin: 16px 0; }
     .answerline { display: block; border-bottom: 1px dashed #9eabb8; height: 28px; margin: 6px 0 12px; }
-    .blank { color: #e49a25; font-weight: bold; }
     a { color: #1265a5; }
     footer { text-align: center; color: var(--muted); padding: 20px; font-size: .9rem; }
     @media print { body { background: white; } main { margin: 0; max-width: none; }
@@ -124,8 +123,11 @@ section .data
 
 section .text
 main:
+    sub rsp, 40                 ; espace d'appel + alignement de pile
     lea rcx, [rel message]      ; 1er argument : adresse du message
     call printf
+    add rsp, 40                 ; restaurer la pile
+    xor eax, eax                ; code de retour 0
     ret</code></pre>
   <h3>Comprendre le code</h3>
   <table>
@@ -165,10 +167,13 @@ section .data
 
 section .text
 main:
+    sub rsp, 40
     mov eax, 12                 ; placer 12 dans EAX
     lea rcx, [rel format]       ; adresse du format
     mov edx, eax                ; valeur à afficher (2e argument)
     call printf
+    add rsp, 40
+    xor eax, eax
     ret</code></pre>
   <p>Compilez et exécutez :</p>
   <pre><code>nasm -f win64 registre.asm -o registre.obj
@@ -188,9 +193,7 @@ gcc registre.obj -o registre.exe
   <h2>5. Exercice 3 — Addition : A + B</h2>
   <div class="task"><strong>Objectif :</strong> utiliser les instructions <code>MOV</code> et <code>ADD</code> pour calculer une somme.</div>
   <p>On souhaite calculer <strong>A = 5</strong>, <strong>B = 3</strong>, donc <strong>A + B = 8</strong>.</p>
-  <h3>Code à compléter</h3>
-  <p>Deux mots-clés manquent (signalés par <span class="blank">???</span>). Remplacez-les par
-  <code>mov</code> ou <code>add</code> selon le rôle de chaque ligne.</p>
+  <h3>Code à étudier</h3>
   <pre><code>extern printf
 global main
 
@@ -201,18 +204,19 @@ section .data
 
 section .text
 main:
-    <span class="blank">???</span> eax, [A]                ; EAX reçoit A
-    <span class="blank">???</span> eax, [B]                ; EAX = EAX + B
+    sub rsp, 40
+
+    mov eax, [A]                ; EAX reçoit A
+    add eax, [B]                ; EAX = EAX + B
 
     lea rcx, [rel format]       ; adresse du texte de format
     mov edx, eax                ; résultat comme 2e argument
     call printf                 ; afficher le résultat
 
+    add rsp, 40
+    xor eax, eax
     ret</code></pre>
-  <h3>Réponses attendues</h3>
-  <p>Ligne 1 : <span class="answerline"></span></p>
-  <p>Ligne 2 : <span class="answerline"></span></p>
-  <h3>Explication pas à pas (une fois complété)</h3>
+  <h3>Explication pas à pas</h3>
   <table>
     <tr><th>Instruction</th><th>Action</th><th>Valeur de EAX</th></tr>
     <tr><td><code>mov eax, [A]</code></td><td>Charge A dans EAX.</td><td>5</td></tr>
@@ -237,30 +241,10 @@ gcc addition.obj -o addition.exe
   <h2>6. Exercice 4 — Soustraction : A − B</h2>
   <div class="task"><strong>Objectif :</strong> découvrir l'instruction <code>SUB</code>.</div>
   <p>Reprenez le programme de l'exercice 3 et remplacez l'instruction <code>ADD</code> par <code>SUB</code>.</p>
-  <p>Deux mots-clés manquent à nouveau (signalés par <span class="blank">???</span>).
-  Complétez le code avec <code>mov</code> ou <code>sub</code>.</p>
-  <pre><code>extern printf
-global main
-
-section .data
-    A       dd 15
-    B       dd 6
-    format  db "A - B = %d", 10, 0
-
-section .text
-main:
-    <span class="blank">???</span> eax, [A]                ; EAX reçoit A
-    <span class="blank">???</span> eax, [B]                ; EAX = EAX - B
-
-    lea rcx, [rel format]       ; adresse du texte de format
-    mov edx, eax                ; résultat comme 2e argument
-    call printf                 ; afficher le résultat
-
-    ret</code></pre>
-  <h3>Réponses attendues</h3>
-  <p>Ligne 1 : <span class="answerline"></span></p>
-  <p>Ligne 2 : <span class="answerline"></span></p>
-  <p><strong>Résultat attendu :</strong> <code>A - B = 9</code></p>
+  <p>Exemple d'instruction :</p>
+  <pre><code>mov eax, [A]
+sub eax, [B]</code></pre>
+  <p>Testez avec A = 15 et B = 6. Le résultat doit être 9.</p>
   <h3>À faire</h3>
   <ol>
     <li>Testez A = 20 et B = 4.</li>
@@ -299,7 +283,6 @@ main:
     <tr><td><code>MOV</code></td><td>Copier une donnée vers une destination.</td><td><code>mov eax, 5</code></td></tr>
     <tr><td><code>ADD</code></td><td>Additionner une valeur.</td><td><code>add eax, 3</code></td></tr>
     <tr><td><code>SUB</code></td><td>Soustraire une valeur.</td><td><code>sub eax, 2</code></td></tr>
-    <tr><td><code>LEA</code></td><td>Charger une adresse dans un registre.</td><td><code>lea rcx, [rel message]</code></td></tr>
     <tr><td><code>CALL</code></td><td>Appeler une fonction.</td><td><code>call printf</code></td></tr>
     <tr><td><code>RET</code></td><td>Retourner à l'appelant.</td><td><code>ret</code></td></tr>
     <tr><td><code>DB</code></td><td>Déclarer des octets.</td><td><code>message db "Salut", 0</code></td></tr>
