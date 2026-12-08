@@ -195,6 +195,7 @@ gcc registre.obj -o registre.exe
   <p>On souhaite calculer <strong>A = 5</strong>, <strong>B = 3</strong>, donc <strong>A + B = 8</strong>.</p>
   <h3>Code à étudier</h3>
   <pre><code>extern printf
+extern printf
 global main
 
 section .data
@@ -204,17 +205,18 @@ section .data
 
 section .text
 main:
-    sub rsp, 40
+    sub rsp, 40                 ; Shadow space + alignement
 
-    mov eax, [A]                ; EAX reçoit A
-    add eax, [B]                ; EAX = EAX + B
+    mov eax, [rel A]            ; Charger A avec adressage RIP-relatif
+    add eax, [rel B]            ; Ajouter B avec adressage RIP-relatif
 
-    lea rcx, [rel format]       ; adresse du texte de format
-    mov edx, eax                ; résultat comme 2e argument
-    call printf                 ; afficher le résultat
+    lea rcx, [rel format]       ; 1er argument : adresse du format
+    mov edx, eax                ; 2e argument : la valeur calculée
+    xor eax, eax                ; AL = 0 pour printf (aucun argument flottant)
+    call printf
 
-    add rsp, 40
-    xor eax, eax
+    add rsp, 40                 ; Restaurer la pile
+    xor eax, eax                ; Code de retour 0
     ret</code></pre>
   <h3>Explication pas à pas</h3>
   <table>
