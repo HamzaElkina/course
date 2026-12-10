@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TP – Spring Boot JPA</title>
+<style>
+  :root {
+    --primary: #2c3e50;
+    --accent: #3498db;
+    --bg: #f8f9fa;
+    --code-bg: #1e1e1e;
+    --code-fg: #d4d4d4;
+    --border: #dee2e6;
+    --warn: #e67e22;
+    --ok: #27ae60;
+    --proof: #8e44ad;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    line-height: 1.6;
+    color: #2c3e50;
+    background: var(--bg);
+    margin: 0;
+    padding: 0;
+  }
+  header {
+    background: var(--primary);
+    color: #fff;
+    padding: 2rem 1rem;
+    text-align: center;
+  }
+  header h1 { margin: 0 0 .3rem; font-size: 1.9rem; }
+  header p { margin: 0; opacity: .85; }
+  main {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 1.5rem;
+  }
+  section {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.5rem 1.8rem;
+    margin-bottom: 1.8rem;
+    box-shadow: 0 2px 6px rgba(0,0,0,.04);
+  }
+  section > h2 {
+    color: var(--primary);
+    border-bottom: 3px solid var(--accent);
+    padding-bottom: .4rem;
+    margin-top: 0;
+  }
+  h3 { color: var(--accent); margin-top: 1.5rem; }
+  h4 { color: var(--primary); margin-bottom: .3rem; }
+  .bloc {
+    border-left: 4px solid var(--accent);
+    background: #eef6fc;
+    padding: .8rem 1rem;
+    margin: .8rem 0;
+    border-radius: 0 6px 6px 0;
+  }
+  .bloc.justif { border-left-color: var(--ok); background: #eafaf1; }
+  .bloc.travail { border-left-color: var(--warn); background: #fdf3e7; }
+  .bloc.capture { border-left-color: var(--proof); background: #f4ecf7; }
+  .bloc.probleme { border-left-color: #c0392b; background: #fdecea; }
+  .bloc strong { display: block; margin-bottom: .3rem; }
+  code {
+    background: #eee;
+    padding: .1rem .35rem;
+    border-radius: 4px;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: .92em;
+    color: #c0392b;
+  }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-fg);
+    padding: 1rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: .9rem;
+    line-height: 1.5;
+  }
+  pre code { background: none; color: inherit; padding: 0; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: .93rem;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: .55rem .75rem;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: var(--primary); color: #fff; }
+  tr:nth-child(even) td { background: #f6f8fa; }
+  ul, ol { margin: .5rem 0; padding-left: 1.4rem; }
+  footer {
+    text-align: center;
+    padding: 1.5rem;
+    color: #777;
+    font-size: .9rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>TP – Spring Boot JPA</h1>
+  <p>Persistance des données avec Spring Data JPA &amp; MySQL – ORM et relations entre entités</p>
+</header>
+
+<main>
+
+<!-- ============================================================ -->
+<section>
+  <h2>Objectifs</h2>
+  <ul>
+    <li>Mettre en place une couche de persistance avec <strong>Spring Data JPA</strong> sur <strong>MySQL</strong>.</li>
+    <li>Configurer la source de données et le comportement Hibernate.</li>
+    <li>Implémenter les <strong>entités JPA</strong> et leurs annotations fondamentales.</li>
+    <li>Modéliser et implémenter les <strong>relations entre entités</strong> (OneToOne, OneToMany, ManyToOne, ManyToMany).</li>
+    <li><strong>Diagnostiquer</strong> des comportements inattendus (erreurs, requêtes excessives, blocages au démarrage).</li>
+  </ul>
+  <p><strong>Prérequis :</strong> Java 17+, Maven, MySQL, notions de SQL.</p>
+</section>
+
+<!-- ============================================================ -->
+<!-- PARTIE 1 -->
+<section>
+  <h2>Partie 1 – Dépendances &amp; pilote MySQL</h2>
+
+  <h3>1.1 Définition</h3>
+  <div class="bloc">
+    <strong>Spring Data JPA</strong>
+    Module de Spring Data qui simplifie l'implémentation de la couche de persistance JPA : il fournit des interfaces de dépôt (<code>JpaRepository</code>, <code>CrudRepository</code>) qui génèrent automatiquement les opérations CRUD et permettent de dériver des requêtes à partir du nom des méthodes.
+  </div>
+  <div class="bloc">
+    <strong>Pilote JDBC MySQL</strong>
+    Driver (<code>mysql-connector-j</code>) permettant à la JVM de communiquer avec un serveur MySQL via le protocole JDBC.
+  </div>
+
+  <h3>1.2 Explication</h3>
+  <p>La dépendance <code>spring-boot-starter-data-jpa</code> regroupe Hibernate (implémentation JPA), Spring Data JPA, Spring ORM et le pool de connexions HikariCP. Le pilote MySQL est déclaré en portée <code>runtime</code> : le code applicatif n'utilise que l'API JDBC/JPA, jamais les classes concrètes du driver.</p>
+
+  <h3>1.3 Justification</h3>
+  <div class="bloc justif">
+    <strong>Pourquoi le starter et non des dépendances individuelles ?</strong>
+    Le starter garantit des versions cohérentes via le BOM Spring Boot et active l'auto-configuration. Ajouter <code>hibernate-core</code> manuellement dans une version différente risque de créer un conflit de versions avec le BOM. La portée <code>runtime</code> du pilote est adaptée car il n'est requis qu'à l'exécution.
+  </div>
+
+  <h3>1.4 Travail à faire</h3>
+  <div class="bloc travail">
+    <strong>Activité</strong>
+    <ol>
+      <li>Créer un projet Spring Boot (Maven) nommé <code>tp-jpa</code> avec les starters <em>Spring Web</em>, <em>Spring Data JPA</em> et le pilote <em>MySQL Driver</em>.</li>
+      <li>Vérifier dans le <code>pom.xml</code> la présence de <code>spring-boot-starter-data-jpa</code> et <code>mysql-connector-j</code> (portée <code>runtime</code>).</li>
+      <li>Créer la base de données MySQL <code>tp_jpa_db</code> (Workbench ou ligne de commande).</li>
+    </ol>
+  </div>
+
+  <pre><code>&lt;dependencies&gt;
+    &lt;dependency&gt;
+        &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+        &lt;artifactId&gt;spring-boot-starter-data-jpa&lt;/artifactId&gt;
+    &lt;/dependency&gt;
+    &lt;dependency&gt;
+        &lt;groupId&gt;com.mysql&lt;/groupId&gt;
+        &lt;artifactId&gt;mysql-connector-j&lt;/artifactId&gt;
+        &lt;scope&gt;runtime&lt;/scope&gt;
+    &lt;/dependency&gt;
+&lt;/dependencies&gt;</code></pre>
+
+  <h3>1.5 Questions d'analyse</h3>
+  <ol>
+    <li>Pourquoi la dépendance <code>spring-boot-starter-data-jpa</code> suffit-elle sans déclarer Hibernate explicitement ? Que se passerait-il concrètement si l'on ajoutait <code>hibernate-core</code> dans une version différente de celle gérée par le BOM Spring Boot ?</li>
+    <li>Si l'on supprimait la portée <code>runtime</code> du pilote MySQL, le projet compilerait-il toujours ? Le code applicatif pourrait-il utiliser directement <code>com.mysql.cj.jdbc.Driver</code> ? Argumentez sur la différence entre compilation et exécution.</li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<!-- PARTIE 2 -->
+<section>
+  <h2>Partie 2 – Configuration de la base de données</h2>
+
+  <h3>2.1 Définition</h3>
+  <div class="bloc">
+    La configuration de la source de données regroupe les propriétés déclarant l'URL JDBC, les identifiants et le comportement de JPA/Hibernate (affichage SQL, stratégie de schéma). Elle se fait dans <code>application.properties</code> (ou <code>application.yml</code>).
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Propriété</th><th>Rôle</th><th>Valeur d'exemple</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>spring.datasource.url</code></td><td>Adresse JDBC de la base</td><td><code>jdbc:mysql://localhost:3306/tp_jpa_db?createDatabaseIfNotExist=true</code></td></tr>
+      <tr><td><code>spring.datasource.username</code></td><td>Nom d'utilisateur MySQL</td><td><code>root</code></td></tr>
+      <tr><td><code>spring.datasource.password</code></td><td>Mot de passe MySQL</td><td><code>****</code></td></tr>
+      <tr><td><code>spring.jpa.show-sql</code></td><td>Affiche les requêtes SQL générées</td><td><code>true</code></td></tr>
+      <tr><td><code>spring.jpa.hibernate.ddl-auto</code></td><td>Stratégie de gestion du schéma</td><td><code>update</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.2 Explication</h3>
+  <ul>
+    <li><code>ddl-auto=update</code> : Hibernate compare le modèle des entités au schéma existant et applique les modifications (création de tables/colonnes manquantes) <em>sans supprimer</em> les données.</li>
+    <li><code>validate</code> : vérifie la cohérence sans modifier le schéma.</li>
+    <li><code>create</code> : recrée le schéma à chaque démarrage (perte de données).</li>
+    <li><code>none</code> : aucune action automatique.</li>
+  </ul>
+
+  <h3>2.3 Travail à faire</h3>
+  <div class="bloc travail">
+    <strong>Activité</strong>
+    <ol>
+      <li>Configurer <code>application.properties</code> avec vos identifiants MySQL.</li>
+      <li>Lancer l'application et vérifier dans les logs l'établissement de la connexion (HikariCP) et l'affichage des requêtes SQL.</li>
+      <li>Passer temporairement en <code>ddl-auto=validate</code> sur une base vide : observer et noter le comportement au démarrage.</li>
+    </ol>
+  </div>
+
+  <pre><code>spring.datasource.url=jdbc:mysql://localhost:3306/tp_jpa_db?createDatabaseIfNotExist=true&amp;useSSL=false&amp;serverTimezone=UTC
+spring.datasource.username=root
+spring.datasource.password=VOTRE_MOT_DE_PASSE
+
+spring.jpa.show-sql=true
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.properties.hibernate.format_sql=true
+spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect</code></pre>
+
+  <div class="bloc probleme">
+    <strong>Situation-problème à diagnostiquer</strong>
+    Vous démarrez avec <code>ddl-auto=validate</code> sur une base <strong>vide</strong>. L'application refuse de démarrer. Identifiez le message d'erreur, expliquez <em>pourquoi</em> <code>validate</code> bloque, et dites ce que cela révèle sur la relation entre le modèle Java et le schéma SQL.
+  </div>
+
+  <h3>2.5 Preuves à fournir (captures)</h3>
+  <div class="bloc capture">
+    <strong>Captures attendues</strong>
+    <ul>
+      <li>Le fichier <code>application.properties</code> configuré (masquer le mot de passe).</li>
+      <li>Les logs de démarrage montrant la connexion HikariCP et les requêtes SQL Hibernate.</li>
+      <li>Le message d'erreur obtenu en mode <code>validate</code> sur base vide.</li>
+    </ul>
+  </div>
+
+  <h3>2.6 Questions d'analyse</h3>
+  <ol>
+    <li>Quelle est la différence fonctionnelle entre <code>ddl-auto=update</code> et <code>ddl-auto=validate</code> ? Dans quel cas <code>validate</code> empêche-t-il un démarrage réussi, et pourquoi est-ce souhaitable en production ?</li>
+    <li>Pourquoi <code>spring.jpa.show-sql=true</code> n'est-il pas recommandé tel quel en production ? Proposez une alternative de journalisation (indice : logger Hibernate et niveau de log).</li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<!-- PARTIE 3 -->
+<section>
+  <h2>Partie 3 – ORM avec Spring Data JPA : les entités JPA</h2>
+
+  <h3>3.1 Définition</h3>
+  <div class="bloc">
+    Une entité JPA est une classe Java persistante (POJO) mappée à une table relationnelle. Elle est identifiée par <code>@Entity</code> et doit posséder une clé primaire. Le mapping est porté par des annotations.
+  </div>
+
+  <h4>Annotations fondamentales</h4>
+  <table>
+    <thead>
+      <tr><th>Annotation</th><th>Rôle</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>@Entity</code></td><td>Identifie la classe comme entité JPA (classe persistante).</td></tr>
+      <tr><td><code>@Table</code></td><td>Précise le nom de la table associée.</td></tr>
+      <tr><td><code>@Id</code></td><td>Identifie la clé primaire.</td></tr>
+      <tr><td><code>@GeneratedValue</code></td><td>Définit la génération automatique de l'identifiant (ex. <code>IDENTITY</code>).</td></tr>
+      <tr><td><code>@Column</code></td><td>Personnalise une colonne (nom, nullabilité, longueur, unicité…).</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.2 Explication</h3>
+  <p><code>@Entity</code> + <code>@Id</code> sont obligatoires : sans clé primaire, JPA ne peut pas identifier une ligne. <code>@GeneratedValue(strategy = IDENTITY)</code> s'appuie sur l'auto-incrément natif MySQL (AUTO_INCREMENT). <code>@Table</code> et <code>@Column</code> découplent le nommage Java (camelCase) du nommage SQL (snake_case).</p>
+
+  <h3>3.3 Justification</h3>
+  <div class="bloc justif">
+    <strong>Pourquoi <code>IDENTITY</code> plutôt que <code>AUTO</code> en MySQL ?</strong>
+    <code>IDENTITY</code> exploite l'auto-incrément natif du SGBD, plus performant que <code>AUTO</code> qui peut générer des tables de séquence supplémentaires. <code>@Column(unique = true)</code> traduit une contrainte métier (email unique) au niveau du schéma, mais ne remplace pas une validation applicative.
+  </div>
+
+  <h3>3.4 Travail à faire</h3>
+  <div class="bloc travail">
+    <strong>Activité</strong>
+    <ol>
+      <li>Créer l'entité <code>Etudiant</code> : <code>id</code>, <code>nom</code>, <code>prenom</code>, <code>email</code> (unique), <code>dateNaissance</code>.</li>
+      <li>Créer l'entité <code>Filiere</code> : <code>id</code>, <code>nom</code>, <code>description</code>.</li>
+      <li>Vérifier le schéma généré dans MySQL avec <code>DESCRIBE</code>.</li>
+    </ol>
+  </div>
+
+  <pre><code>@Entity
+@Table(name = "etudiant")
+public class Etudiant {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 50)
+    private String nom;
+
+    @Column(nullable = false, length = 50)
+    private String prenom;
+
+    @Column(unique = true, nullable = false)
+    private String email;
+
+    @Column(name = "date_naissance")
+    private LocalDate dateNaissance;
+
+    // getters / setters / constructeurs
+}</code></pre>
+
+  <h3>3.5 Preuves à fournir (captures)</h3>
+  <div class="bloc capture">
+    <strong>Captures attendues</strong>
+    <ul>
+      <li>Le code des entités <code>Etudiant</code> et <code>Filiere</code>.</li>
+      <li>Le script SQL généré (<code>create table ...</code>) dans les logs.</li>
+      <li>Le résultat de <code>DESCRIBE etudiant;</code> montrant la contrainte d'unicité.</li>
+      <li>L'erreur obtenue lors de l'insertion du doublon d'email.</li>
+    </ul>
+  </div>
+
+  <h3>3.6 Questions d'analyse</h3>
+  <ol>
+    <li>Quelle différence entre <code>@GeneratedValue(strategy = IDENTITY)</code> et <code>GenerationType.AUTO</code> en MySQL ? Quel impact sur les performances d'insertion en masse ?</li>
+    <li>Pourquoi <code>@Column(unique = true)</code> seul ne suffit-il pas à empêcher les doublons au niveau applicatif ? Quel mécanisme complémentaire faut-il prévoir, et lequel des deux niveaux est le plus fiable ?</li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<!-- PARTIE 4 -->
+<section>
+  <h2>Partie 4 – Relations entre les entités</h2>
+
+  <h3>4.1 Définition</h3>
+  <div class="bloc">
+    Les relations JPA expriment les associations entre entités et sont mappées à des clés étrangères (ou tables de jointure) en base. Elles se déclarent via <code>@OneToOne</code>, <code>@OneToMany</code>, <code>@ManyToOne</code>, <code>@ManyToMany</code>, avec un attribut <code>mappedBy</code> côté inverse pour éviter les duplications de colonne.
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Relation</th><th>Signification</th><th>Exemple (fil conducteur)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>@OneToOne</code></td><td>Un à un</td><td>Étudiant – Carte étudiant</td></tr>
+      <tr><td><code>@OneToMany</code></td><td>Un à plusieurs</td><td>Filière – Étudiants</td></tr>
+      <tr><td><code>@ManyToOne</code></td><td>Plusieurs à un</td><td>Étudiants – Filière</td></tr>
+      <tr><td><code>@ManyToMany</code></td><td>Plusieurs à plusieurs</td><td>Étudiant – Cours (via Inscription)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>4.2 Recommandation</h3>
+  <div class="bloc justif">
+    <code>FetchType.LAZY</code> est recommandé sur les collections pour ne pas charger inutilement des données.
+  </div>
+
+  <!-- 4.3 -->
+  <h3>4.3 Relation @OneToOne – Étudiant / Carte étudiant</h3>
+  <div class="bloc">
+    <strong>Explication</strong>
+    Une carte étudiant appartient à un seul étudiant, et un étudiant possède une seule carte. On place la FK côté <code>CarteEtudiant</code> (côté propriétaire), <code>Etudiant</code> étant le côté inverse (<code>mappedBy</code>).
+  </div>
+  <div class="bloc justif">
+    <strong>Justification</strong>
+    La carte est un objet « dépendant » de l'étudiant : la FK côté carte est logique. <code>mappedBy</code> côté <code>Etudiant</code> évite une double colonne. <code>cascade = CascadeType.ALL</code> et <code>orphanRemoval = true</code> garantissent que la suppression d'un étudiant supprime sa carte.
+  </div>
+  <div class="bloc travail">
+    <strong>Activité</strong>
+    <ol>
+      <li>Créer l'entité <code>CarteEtudiant</code> (<code>id</code>, <code>numeroCarte</code> unique, <code>dateEmission</code>).</li>
+      <li>Ajouter la relation <code>@OneToOne</code> entre <code>Etudiant</code> et <code>CarteEtudiant</code>.</li>
+      <li>Insérer un étudiant avec sa carte, puis supprimer l'étudiant et vérifier la suppression en cascade de la carte.</li>
+    </ol>
+  </div>
+  <pre><code>@Entity
+public class CarteEtudiant {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(unique = true, nullable = false)
+    private String numeroCarte;
+
+    @OneToOne
+    @JoinColumn(name = "etudiant_id", unique = true)
+    private Etudiant etudiant;
+}
+
+@Entity
+public class Etudiant {
+    // ...
+    @OneToOne(mappedBy = "etudiant", cascade = CascadeType.ALL, orphanRemoval = true)
+    private CarteEtudiant carte;
+}</code></pre>
+  <div class="bloc capture">
+    <strong>Captures attendues</strong>
+    <ul>
+      <li>Le code des deux entités avec la relation.</li>
+      <li>Le <code>DESCRIBE etudiant;</code></li>
+      <li>Le <code>DESCRIBE carte_etudiant;</code></li>
+    </ul>
+  </div>
+  <h4>Questions d'analyse</h4>
+  <ol>
+    <li>Quel est le rôle de <code>mappedBy</code></li>
+    <li>Quelle est la différence entre <code>cascade = CascadeType.ALL</code> et <code>orphanRemoval = true</code> ?</li>
+  </ol>
+
+  <!-- 4.4 -->
+  <h3>4.4 Relation @OneToMany / @ManyToOne – Filière / Étudiants</h3>
+  <div class="bloc">
+    <strong>Explication</strong>
+    Une filière contient plusieurs étudiants ; chaque étudiant appartient à une filière. Relation bidirectionnelle : <code>@OneToMany</code> côté <code>Filiere</code>, <code>@ManyToOne</code> côté <code>Etudiant</code>. La FK est portée par la table <code>etudiant</code> (côté « many »).
+  </div>
+  
+  <div class="bloc travail">
+    <strong>Activité</strong>
+    <ol>
+      <li>Ajouter la relation <code>@ManyToOne</code> dans <code>Etudiant</code> vers <code>Filiere</code>.</li>
+      <li>Ajouter la collection <code>@OneToMany(mappedBy = "filiere")</code> dans <code>Filiere</code>.</li>
+      <li>Affecter des étudiants à une filière et afficher la liste des étudiants d'une filière.</li>
+      <li>Observer les requêtes SQL générées dans la console.</li>
+    </ol>
+  </div>
+  <pre><code>@Entity
+public class Filiere {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String nom;
+
+    @OneToMany(mappedBy = "filiere", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private List&lt;Etudiant&gt; etudiants = new ArrayList&lt;&gt;();
+}
+
+@Entity
+public class Etudiant {
+    // ...
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "filiere_id")
+    private Filiere filiere;
+}</code></pre>
+  
+  <div class="bloc capture">
+    <strong>Captures attendues</strong>
+    <ul>
+      <li>Le code des relations dans les deux entités.</li>
+      <li>Le <code>DESCRIBE etudiant;</code> montrant la colonne <code>filiere_id</code> et la FK.</li>
+    </ul>
+  </div>
+  <h4>Questions d'analyse</h4>
+  <ol>
+    <li>Pourquoi <code>FetchType.LAZY</code> est-il le défaut recommandé sur les collections ? Que risque-t-on si l'on utilise <code>EAGER</code> sur plusieurs relations simultanément ?</li>
+  </ol>
+
+  <!-- 4.5 -->
+  <h3>4.5 Relation @ManyToMany – Étudiant / Cours</h3>
+  <div class="bloc">
+    <strong>Explication</strong>
+    Un étudiant peut suivre plusieurs cours ; un cours peut accueillir plusieurs étudiants. C'est une relation <code>@ManyToMany</code> mappée par une <strong>table de jointure</strong> (<code>etudiant_cours</code>). Pour porter des attributs propres à l'association (note, semestre, date d'inscription), la <strong>table de jointure devient une entité</strong> : c'est l'entité <code>Inscription</code>, qui relie <code>Etudiant</code> et <code>Cours</code> et porte ces attributs.
+  </div>
+  <div class="bloc justif">
+    <strong>Justification</strong>
+    Un <code>@ManyToMany</code> pur ne permet pas d'ajouter des colonnes à l'association. Dès que l'on veut stocker des informations sur le lien (note, semestre), la bonne pratique est de transformer la relation en <strong>deux relations <code>@OneToMany</code></strong> vers l'entité d'association <code>Inscription</code>. Cela respecte la 3<sup>e</sup> forme normale et évite une table de jointure « muette ». On conserve néanmoins un <code>@ManyToMany</code> direct entre <code>Etudiant</code> et <code>Cours</code> avec <code>@JoinTable</code> explicite, pour illustrer l'annotation et comparer les deux schémas.
+  </div>
+  <div class="bloc travail">
+    <strong>Activité</strong>
+    <ol>
+      <li>Créer l'entité <code>Cours</code> (<code>id</code>, <code>intitule</code>, <code>credits</code>).</li>
+      <li>Implémenter le <code>@ManyToMany</code> direct entre <code>Etudiant</code> et <code>Cours</code> avec <code>@JoinTable(name = "etudiant_cours")</code>, puis vérifier le schéma produit.</li>
+      <li>Créer l'entité d'association <code>Inscription</code> reliant un <code>Etudiant</code>, un <code>Cours</code>, et portant <code>note</code> et <code>semestre</code>.</li>
+      <li>Comparer le schéma SQL produit par l'approche <code>@ManyToMany</code> pure et par l'entité <code>Inscription</code>.</li>
+    </ol>
+  </div>
+  <pre><code>@Entity
+public class Etudiant {
+    // ...
+    @ManyToMany
+    @JoinTable(
+        name = "etudiant_cours",
+        joinColumns = @JoinColumn(name = "etudiant_id"),
+        inverseJoinColumns = @JoinColumn(name = "cours_id")
+    )
+    private Set&lt;Cours&gt; cours = new HashSet&lt;&gt;();
+
+    @OneToMany(mappedBy = "etudiant")
+    private List&lt;Inscription&gt; inscriptions = new ArrayList&lt;&gt;();
+}
+
+@Entity
+public class Cours {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String intitule;
+    private int credits;
+
+    @ManyToMany(mappedBy = "cours")
+    private Set&lt;Etudiant&gt; etudiants = new HashSet&lt;&gt;();
+
+    @OneToMany(mappedBy = "cours")
+    private List&lt;Inscription&gt; inscriptions = new ArrayList&lt;&gt;();
+}
+
+@Entity
+public class Inscription {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private Double note;
+    private String semestre;
+
+    @ManyToOne
+    @JoinColumn(name = "etudiant_id")
+    private Etudiant etudiant;
+
+    @ManyToOne
+    @JoinColumn(name = "cours_id")
+    private Cours cours;
+}</code></pre>
+    <div class="bloc capture">
+    <strong>Captures attendues</strong>
+    <ul>
+      <li>Le code des trois entités (<code>Etudiant</code>, <code>Cours</code>, <code>Inscription</code>).</li>
+      <li>Le schéma SQL montrant <code>etudiant_cours</code> et <code>inscription</code>.</li>
+    </ul>
+  </div>
+  <h4>Questions d'analyse</h4>
+  <ol>
+    <li>Pourquoi une relation <code>@ManyToMany</code> pure est-elle insuffisante dès que l'association porte des attributs ? Montrez la limite par un exemple concret sur Étudiant–Cours–Inscription.</li>
+  </ol>
+</section>
+
+</main>
+
+<footer>
+  Spring Boot - TP Spring Boot JPA
+</footer>
+
+</body>
+</html>
