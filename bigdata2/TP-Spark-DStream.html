@@ -126,13 +126,65 @@
 <p>La solution consiste à insérer un composant intermédiaire : un <strong>producteur Python</strong> qui lit le flux SSE via HTTPS et le réémet ligne par ligne sur un <strong>socket TCP local</strong>. Spark se connecte ensuite à ce socket avec <code>socketTextStream</code>, qui ne voit plus qu'un flux de lignes texte JSON.</p>
 
 <div class="arch">
-  Wikimedia EventStreams (SSE / HTTPS)<br>
-  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
-  Thread Python producteur (lit SSE, écrit sur socket TCP)<br>
-  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
-  socket TCP local (127.0.0.1:&lt;port&gt;)<br>
-  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
-  Spark DStream <code>socketTextStream</code>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 200" width="100%" style="max-width: 820px; height: auto; display: block; margin: auto;">
+  <!-- Cadre en pointillés bleus -->
+  <rect x="6" y="6" width="808" height="188" rx="14" ry="14"
+        fill="#ffffff"
+        stroke="#0a66c2"
+        stroke-width="2.5"
+        stroke-dasharray="5, 4" />
+
+  <!-- Styles de texte -->
+  <style>
+    .text-main {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 16px;
+      fill: #003b73;
+    }
+    .arrow {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+      font-size: 15px;
+      fill: #003b73;
+      text-anchor: middle;
+    }
+  </style>
+
+  <!-- Ligne 1 -->
+  <text x="410" y="42" text-anchor="middle" class="text-main">
+    Wikimedia EventStreams (SSE / HTTPS)
+  </text>
+
+  <!-- Flèche 1 -->
+  <text x="410" y="64" class="arrow">↓</text>
+
+  <!-- Ligne 2 -->
+  <text x="410" y="88" text-anchor="middle" class="text-main">
+    Thread Python producteur (lit SSE, écrit sur socket TCP)
+  </text>
+
+  <!-- Flèche 2 -->
+  <text x="410" y="110" class="arrow">↓</text>
+
+  <!-- Ligne 3 -->
+  <text x="410" y="134" text-anchor="middle" class="text-main">
+    socket TCP local (127.0.0.1:&lt;port&gt;)
+  </text>
+
+  <!-- Flèche 3 -->
+  <text x="410" y="156" class="arrow">↓</text>
+
+  <!-- Ligne 4 avec badge pour socketTextStream -->
+  <g transform="translate(278, 162)">
+    <!-- Texte gauche -->
+    <text x="0" y="17" class="text-main">Spark DStream</text>
+
+    <!-- Rectangle de fond du code -->
+    <rect x="135" y="0" width="166" height="24" rx="5" ry="5" fill="#edf2f7" />
+
+    <!-- Texte du badge -->
+    <text x="218" y="17" text-anchor="middle" class="text-main">socketTextStream</text>
+  </g>
+</svg>
 </div>
 
 <div class="info">
