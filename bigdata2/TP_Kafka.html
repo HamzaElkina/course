@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TP Kafka – Créer un topic et consommer des messages</title>
+<style>
+  body {
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    max-width: 900px;
+    margin: 2rem auto;
+    padding: 0 1.5rem;
+    line-height: 1.65;
+    color: #1a1a1a;
+    background: #fafafa;
+  }
+  h1 {
+    border-bottom: 3px solid #1565c0;
+    padding-bottom: .4rem;
+    color: #0d47a1;
+  }
+  h2 {
+    margin-top: 2.2rem;
+    color: #1565c0;
+    border-left: 5px solid #1565c0;
+    padding-left: .6rem;
+  }
+  h3 { color: #2e7d32; margin-top: 1.6rem; }
+  code, pre {
+    font-family: "Fira Code", Consolas, monospace;
+    font-size: .92rem;
+  }
+  pre {
+    background: #1e1e1e;
+    color: #d4d4d4;
+    padding: 1rem 1.2rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    border-left: 4px solid #1565c0;
+  }
+  code {
+    background: #eef2f7;
+    padding: .1rem .35rem;
+    border-radius: 4px;
+  }
+  pre code {
+    background: transparent;
+    padding: 0;
+    color: inherit;
+  }
+  .info {
+    background: #e3f2fd;
+    border-left: 5px solid #1565c0;
+    padding: .9rem 1.1rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.2rem 0;
+  }
+  .info::before {
+    content: "ℹ️ Information";
+    display: block;
+    font-weight: 700;
+    color: #0d47a1;
+    margin-bottom: .35rem;
+  }
+  .warn {
+    background: #fff8e1;
+    border-left: 5px solid #f9a825;
+    padding: .9rem 1.1rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.2rem 0;
+  }
+  .warn::before {
+    content: "⚠️ Attention";
+    display: block;
+    font-weight: 700;
+    color: #b28704;
+    margin-bottom: .35rem;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1.2rem 0;
+    background: #fff;
+  }
+  th, td {
+    border: 1px solid #cfd8dc;
+    padding: .55rem .8rem;
+    text-align: left;
+  }
+  th { background: #1565c0; color: #fff; }
+  tr:nth-child(even) td { background: #f5f9ff; }
+  ul, ol { padding-left: 1.4rem; }
+  .terminal {
+    background: #0d1117;
+    color: #c9d1d9;
+    padding: .55rem .9rem;
+    border-radius: 6px;
+    font-family: "Fira Code", Consolas, monospace;
+    font-size: .88rem;
+    margin: .4rem 0;
+    border-left: 3px solid #2e7d32;
+  }
+</style>
+</head>
+<body>
+
+<h1>TP – Kafka en ligne de commande : créer un topic et consommer des messages</h1>
+
+<h2>Description du TP</h2>
+
+<p><strong>Objectif :</strong> comprendre les concepts fondamentaux de Kafka (broker, topic, partition, offset, producteur, consommateur).</p>
+
+<p><strong>Etapes :</strong></p>
+<ol>
+  <li>Démarrer un broker Kafka local (mode KRaft, sans ZooKeeper).</li>
+  <li>Créer un topic et inspecter ses métadonnées.</li>
+  <li>Produire des messages depuis la console.</li>
+  <li>Consommer les messages depuis la console.</li>
+  <li>Comparer une consommation depuis le début et une consommation depuis la fin.</li>
+</ol>
+
+<div class="info">
+  Prévoyez au moins <strong>trois terminaux</strong> : le broker, le producteur et le consommateur (Chacun bloque son terminal).
+</div>
+
+<!-- ============================================================ -->
+<h2>Étape 0 : Prérequis</h2>
+
+<p>Télécharger Kafka et se placer dans le répertoire extrait :</p>
+
+<pre><code>wget https://archive.apache.org/dist/kafka/3.7.0/kafka_2.13-3.7.0.tgz && tar -xzf kafka_2.13-3.7.0.tgz && cd kafka_2.13-3.7.0</code></pre>
+
+<p>Vérifier Java :</p>
+
+<pre><code>java -version</code></pre>
+
+<div class="warn">
+  Sur Windows, utilisez WSL ou remplacez les scripts <code>.sh</code> par les <code>.bat</code> dans <code>bin/windows/</code>.
+</div>
+
+<!-- ============================================================ -->
+<h2>Étape 1 : Démarrer le broker en mode KRaft</h2>
+
+<p>Générer un cluster ID :</p>
+
+<pre><code>bin/kafka-storage.sh random-uuid</code></pre>
+
+<p>Copiez l'UUID affiché, puis formatez (remplacez <code>&lt;UUID&gt;</code> par la valeur obtenue) :</p>
+
+<pre><code>bin/kafka-storage.sh format -t &lt;UUID&gt; -c config/kraft/server.properties</code></pre>
+
+<p>Démarrer le broker :</p>
+
+<pre><code>bin/kafka-server-start.sh config/kraft/server.properties</code></pre>
+
+<div class="info">
+  Cette commande bloque le terminal. Laissez-la tourner dans le <strong>terminal 1</strong> et ouvrez un <strong>terminal 2</strong> pour la suite.
+</div>
+
+<!-- ============================================================ -->
+<h2>Étape 2 : Créer un topic</h2>
+
+<p>Dans le <strong>terminal 2</strong>, créer le topic <code>tp-messages</code> :</p>
+
+<pre><code>bin/kafka-topics.sh --create --topic tp-messages --bootstrap-server localhost:9092 --partitions 1 --replication-factor 1</code></pre>
+
+<p>Lister les topics :</p>
+
+<pre><code>bin/kafka-topics.sh --list --bootstrap-server localhost:9092</code></pre>
+
+<p>Décrire le topic :</p>
+
+<pre><code>bin/kafka-topics.sh --describe --topic tp-messages --bootstrap-server localhost:9092</code></pre>
+
+<!-- ============================================================ -->
+<h2>Étape 3 : Produire des messages depuis la console</h2>
+
+<p>Lancer le producteur console dans le <strong>terminal 2</strong> :</p>
+
+<pre><code>bin/kafka-console-producer.sh --topic tp-messages --bootstrap-server localhost:9092</code></pre>
+
+<p>Le terminal affiche <code>&gt;</code>. Tapez quelques lignes, par exemple :</p>
+
+<div class="terminal">
+bonjour kafka<br>
+premier message<br>
+deuxieme message
+</div>
+
+<p>Chaque ligne est envoyée au topic dès que vous appuyez sur Entrée. Pour quitter, faites <code>Ctrl+C</code>.</p>
+
+<!-- ============================================================ -->
+<h2>Étape 4 : Consommer les messages depuis le début</h2>
+
+<p>Dans un <strong>terminal 3</strong>, lancer le consommateur depuis le début du topic :</p>
+
+<pre><code>bin/kafka-console-consumer.sh --topic tp-messages --from-beginning --bootstrap-server localhost:9092</code></pre>
+
+<p><strong>Résultat attendu :</strong> les trois lignes tapées à l'étape 3 s'affichent. Le consommateur reste en attente de nouveaux messages.</p>
+
+<p>Pour afficher les métadonnées (partition, offset, clé) :</p>
+
+<pre><code>bin/kafka-console-consumer.sh --topic tp-messages --from-beginning --bootstrap-server localhost:9092 --property print.partition=true --property print.offset=true --property print.key=true</code></pre>
+
+<div class="info">
+  À observer : <code>partition=0</code>, <code>offset=0,1,2…</code>, <code>key</code> vide.
+</div>
+
+<!-- ============================================================ -->
+<h2>Étape 5 : Consommer depuis la fin du topic</h2>
+
+<p>Dans le <strong>terminal 3</strong>, arrêter le consommateur (<code>Ctrl+C</code>) puis le relancer avec l'option <code>--offset latest</code> :</p>
+
+<pre><code>bin/kafka-console-consumer.sh --topic tp-messages --bootstrap-server localhost:9092 --offset latest</code></pre>
+
+<p>Puis, dans le <strong>terminal 2</strong>, relancer le producteur console :</p>
+
+<pre><code>bin/kafka-console-producer.sh --topic tp-messages --bootstrap-server localhost:9092</code></pre>
+
+<p>Envoyer une nouvelle ligne, par exemple <code>message apres latest</code>.</p>
+
+<p><strong>Résultat attendu :</strong> seul le nouveau message apparaît dans le terminal 3. Les messages publiés avant le démarrage du consommateur ne sont pas affichés.</p>
+
+<!-- ============================================================ -->
+<h2>Étape 6 : Arrêter proprement</h2>
+
+<p>Arrêter le producteur et le consommateur avec <code>Ctrl+C</code>, puis arrêter le broker dans le <strong>terminal 1</strong> avec <code>Ctrl+C</code>.</p>
+
+<!-- ============================================================ -->
+<h2>Questions de compréhension</h2>
+
+<ol>
+  <li>Dans la commande de création du topic, à quoi servent les paramètres <code>--partitions</code> et <code>--replication-factor</code> ? Que se passerait-il si on mettait <code>--partitions 3</code> ?</li>
+  <li>Dans la commande du producteur console, à quoi sert <code>--topic</code> ? Que se passe-t-il si le topic n'existe pas ?</li>
+  <li>Dans la commande du consommateur, quelle est la différence entre <code>--from-beginning</code> et <code>--offset latest</code> ? Dans quel cas choisir l'un ou l'autre ?</li>
+  <li>Dans l'étape 4, à quoi servent les propriétés <code>print.partition</code>, <code>print.offset</code> et <code>print.key</code> ? Que représente concrètement la valeur de l'offset ?</li>
+  <li>Pourquoi le consommateur de l'étape 5 ne reçoit-il pas les messages publiés avant son démarrage, alors que celui de l'étape 4 les reçoit ?</li>
+  <li>Dans la commande du consommateur, à quoi sert le paramètre <code>--bootstrap-server</code> ? Que se passerait-il si on le remplaçait par une adresse erronée ?</li>
+</ol>
+
+<h3>Points d'attention</h3>
+<ul>
+  <li><strong>Terminaux multiples :</strong> le broker bloque son terminal. Prévoyez au moins 3 terminaux.</li>
+  <li><strong>Nettoyage :</strong> pour repartir de zéro, supprimez le répertoire de logs de Kafka (<code>/tmp/kraft-combined-logs</code> par défaut) et relancez le formatage (étape 1).</li>
+</ul>
+
+</body>
+</html>
