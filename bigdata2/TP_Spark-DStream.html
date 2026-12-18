@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TP Spark Streaming (DStream) – Flux Wikimedia</title>
+<style>
+  body {
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    max-width: 900px;
+    margin: 2rem auto;
+    padding: 0 1.5rem;
+    line-height: 1.65;
+    color: #1a1a1a;
+    background: #fafafa;
+  }
+  h1 {
+    border-bottom: 3px solid #1565c0;
+    padding-bottom: .4rem;
+    color: #0d47a1;
+  }
+  h2 {
+    margin-top: 2.2rem;
+    color: #1565c0;
+    border-left: 5px solid #1565c0;
+    padding-left: .6rem;
+  }
+  h3 { color: #2e7d32; margin-top: 1.6rem; }
+  code, pre {
+    font-family: "Fira Code", Consolas, monospace;
+    font-size: .92rem;
+  }
+  pre {
+    background: #1e1e1e;
+    color: #d4d4d4;
+    padding: 1rem 1.2rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    border-left: 4px solid #1565c0;
+  }
+  code {
+    background: #eef2f7;
+    padding: .1rem .35rem;
+    border-radius: 4px;
+  }
+  pre code {
+    background: transparent;
+    padding: 0;
+    color: inherit;
+  }
+  .todo {
+    background: #fff8e1;
+    border-left: 5px solid #f9a825;
+    padding: .9rem 1.1rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.2rem 0;
+  }
+  .todo::before {
+    content: "✏️ À faire";
+    display: block;
+    font-weight: 700;
+    color: #b28704;
+    margin-bottom: .35rem;
+  }
+  .info {
+    background: #e3f2fd;
+    border-left: 5px solid #1565c0;
+    padding: .9rem 1.1rem;
+    border-radius: 0 8px 8px 0;
+    margin: 1.2rem 0;
+  }
+  .info::before {
+    content: "ℹ️ Information";
+    display: block;
+    font-weight: 700;
+    color: #0d47a1;
+    margin-bottom: .35rem;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1.2rem 0;
+    background: #fff;
+  }
+  th, td {
+    border: 1px solid #cfd8dc;
+    padding: .55rem .8rem;
+    text-align: left;
+  }
+  th { background: #1565c0; color: #fff; }
+  tr:nth-child(even) td { background: #f5f9ff; }
+  ul, ol { padding-left: 1.4rem; }
+  .arch {
+    background: #fff;
+    border: 2px dashed #1565c0;
+    border-radius: 10px;
+    padding: 1.2rem;
+    text-align: center;
+    font-family: monospace;
+    color: #0d47a1;
+    margin: 1.4rem 0;
+  }
+</style>
+</head>
+<body>
+
+<h1>TP – Spark Streaming (API DStream) : analyse du flux Wikimedia</h1>
+
+<p><strong>Objectif :</strong> À partir du flux public <code>recentchange</code> de Wikimedia, construire un pipeline DStream de comptage des modifications par langue (wiki), puis introduire un comptage cumulatif avec état (<code>updateStateByKey</code>) et un checkpoint.</p>
+
+<p><strong>Prérequis :</strong> PySpark installé, ainsi que les bibliothèques <code>sseclient-py</code> et <code>requests</code> :</p>
+
+<pre><code>pip install sseclient-py requests</code></pre>
+
+<!-- ============================================================ -->
+<h2>1. Pourquoi un serveur local est nécessaire</h2>
+
+<p>L'API <strong>DStream</strong> de Spark Streaming ne dispose que de deux sources de données intégrées :</p>
+<ul>
+  <li><code>socketTextStream</code> : connexion TCP brute ;</li>
+  <li><code>textFileStream</code> : surveillance d'un répertoire de fichiers.</li>
+</ul>
+
+<p>Le flux <code>recentchange</code> de Wikimedia est diffusé au format <strong>SSE (Server-Sent Events) sur HTTPS</strong>. Aucune des deux sources DStream intégrées ne sait parler HTTP ni parser le protocole SSE. <strong>Il est donc impossible pour Spark DStream de se connecter directement au flux Wikimedia.</strong></p>
+
+<p>La solution consiste à insérer un composant intermédiaire : un <strong>producteur Python</strong> qui lit le flux SSE via HTTPS et le réémet ligne par ligne sur un <strong>socket TCP local</strong>. Spark se connecte ensuite à ce socket avec <code>socketTextStream</code>, qui ne voit plus qu'un flux de lignes texte JSON.</p>
+
+<div class="arch">
+  Wikimedia EventStreams (SSE / HTTPS)<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+  Thread Python producteur (lit SSE, écrit sur socket TCP)<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+  socket TCP local (127.0.0.1:&lt;port&gt;)<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓<br>
+  Spark DStream <code>socketTextStream</code>
+</div>
+
+<div class="info">
+  Ce relais est un simple « traducteur » de protocole : il ne transforme pas les données, il les transporte. Le pipeline Spark reste inchangé une fois la source branchée.
+</div>
+
+<!-- ============================================================ -->
+<h2>2. Le serveur local producteur de flux (fourni)</h2>
+
+<p>Le code ci-dessous démarre un serveur TCP sur un port libre et, à chaque connexion de Spark, lance un thread qui lit le flux SSE Wikimedia et envoie chaque événement JSON sur le socket. Exécutez-le dans le même processus Python que le code Spark, ou dans un notebook séparé.</p>
+
+<pre><code>import socket
+import threading
+import json
+import sseclient
+import urllib.request
+
+WIKIMEDIA_URL = "https://stream.wikimedia.org/v2/stream/recentchange"
+HEADERS = {
+    "User-Agent": "SparkDStreamTP/1.0 (educational)",
+    "Accept": "text/event-stream",
+}
+
+def produire_flux(conn):
+    """Lit le flux SSE Wikimedia et envoie chaque événement JSON sur le socket."""
+    try:
+        req = urllib.request.Request(WIKIMEDIA_URL, headers=HEADERS)
+        with urllib.request.urlopen(req) as response:
+            client = sseclient.SSEClient(response)
+            for event in client.events():
+                if event.data and event.data.strip():
+                    try:
+                        data = json.loads(event.data)
+                        # Filtrer les événements canary (non pertinents)
+                        if data.get("meta", {}).get("domain") == "canary":
+                            continue
+                        conn.sendall((event.data + "\n").encode("utf-8"))
+                    except (json.JSONDecodeError, KeyError):
+                        continue
+    except Exception as e:
+        print(f"Erreur producteur: {e}")
+    finally:
+        conn.close()
+
+def demarrer_serveur_socket():
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", 0))   # port libre attribué par le système
+    port = srv.getsockname()[1]
+    srv.listen(5)
+    print(f"Socket en écoute sur le port {port}")
+
+    def accepter():
+        while True:
+            conn, addr = srv.accept()
+            print(f"Spark connecté depuis {addr}")
+            threading.Thread(target=produire_flux, args=(conn,), daemon=True).start()
+
+    threading.Thread(target=accepter, daemon=True).start()
+    return port, srv</code></pre>
+
+<div class="info">
+  Le thread producteur est <strong>daemon</strong> : il s'arrête automatiquement quand le processus principal se termine. Le port est choisi dynamiquement (0), donc vous n'avez pas à gérer les conflits de ports.
+</div>
+
+<!-- ============================================================ -->
+<h2>3. Pipeline de base : comptage des occurrences par langue</h2>
+
+<p>Dans cette première version, l'intervalle de batch est de <strong>2 secondes</strong>. Le code lit le flux depuis le socket local, parse le JSON pour extraire le champ <code>wiki</code> (le code de la langue, par exemple <code>frwiki</code>, <code>enwiki</code>), puis compte les occurrences.</p>
+
+<pre><code>import sys, os
+os.environ['PYSPARK_PYTHON'] = sys.executable
+os.environ['PYSPARK_DRIVER_PYTHON'] = sys.executable
+
+from pyspark import SparkContext
+from pyspark.streaming import StreamingContext
+import json
+
+port, srv = demarrer_serveur_socket()
+
+sc = SparkContext("local[2]", "WikimediaDStreamTP")
+ssc = StreamingContext(sc, 2)   # intervalle de batch = 2 secondes
+
+lines = ssc.socketTextStream("127.0.0.1", port)
+
+def extraire_wiki(line):
+    try:
+        data = json.loads(line)
+        wiki = data.get("wiki", "")
+        if wiki:
+            return [(wiki, 1)]
+    except:
+        pass
+    return []
+
+# flatMap : transforme chaque ligne JSON en paire (wiki, 1)
+pairs = lines.flatMap(extraire_wiki)
+
+# TODO : ajouter la ligne de réduction pour compter les occurrences par langue
+
+# pprint : afficher les résultats
+counts.pprint()
+
+ssc.start()
+ssc.awaitTermination()</code></pre>
+
+<div class="todo">
+  <strong>Ajoutez la ligne</strong> qui calcule le nombre d'occurrences par langue à partir de <code>pairs</code>, en utilisant <code>reduceByKey</code> avec une fonction d'addition. Le résultat doit être stocké dans une variable nommée <code>counts</code>, qui sera affichée par <code>pprint()</code>.
+</div>
+
+<p><strong>Observation attendue :</strong> toutes les 2 secondes, la console affiche le nombre de modifications par wiki dans le batch courant, par exemple :</p>
+
+<pre><code>('frwiki', 12)
+('enwiki', 45)
+('dewiki', 8)</code></pre>
+
+<p>Les comptes <strong>ne sont pas cumulés</strong> : chaque batch repart de zéro.</p>
+
+<!-- ============================================================ -->
+<h2>4. Modification de l'intervalle de batch (2 s → 5 s)</h2>
+
+<div class="todo">
+  <strong>Modifiez l'intervalle de batch</strong> pour passer de 2 secondes à 5 secondes. Vous ne devez changer qu'une seule ligne (la création du <code>StreamingContext</code>).
+</div>
+
+<p>Relancez le programme avec le nouvel intervalle et laissez-le tourner quelques dizaines de secondes.</p>
+
+<!-- ============================================================ -->
+<h2>5. Expliquer le changement constaté</h2>
+
+<div class="todo">
+  <strong>Rédigez une explication</strong> des différences observées entre l'intervalle de 2 s et celui de 5 s. Votre réponse doit aborder :
+  <ul>
+    <li>la fréquence d'affichage des résultats ;</li>
+    <li>la quantité de données agrégées dans chaque batch ;</li>
+    <li>le nombre total de batches affichés pour une même durée d'exécution ;</li>
+    <li>l'effet sur la latence perçue.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ -->
+<h2>6. Comptage cumulatif avec <code>updateStateByKey()</code></h2>
+
+<p>Dans cette version, on souhaite que les comptes <strong>s'accumulent entre les batches</strong> au lieu de repartir de zéro. On utilise <code>updateStateByKey()</code>, qui maintient un état persistant par clé (ici, par wiki).</p>
+
+<div class="info">
+  <code>updateStateByKey()</code> exige un <strong>checkpoint</strong> configuré via <code>ssc.checkpoint(...)</code>, car l'état doit être sauvegardé sur disque entre les batches. Sans checkpoint, Spark lève une erreur.
+</div>
+
+<pre><code>from pyspark import SparkContext
+from pyspark.streaming import StreamingContext
+import json
+
+port, srv = demarrer_serveur_socket()
+
+sc = SparkContext("local[2]", "WikimediaDStreamStateful")
+ssc = StreamingContext(sc, 5)
+
+# Checkpoint obligatoire pour updateStateByKey
+ssc.checkpoint("file:///tmp/wikimedia_dstream_checkpoint")
+
+lines = ssc.socketTextStream("127.0.0.1", port)
+
+def extraire_wiki(line):
+    try:
+        data = json.loads(line)
+        wiki = data.get("wiki", "")
+        if wiki:
+            return [(wiki, 1)]
+    except:
+        pass
+    return []
+
+pairs = lines.flatMap(extraire_wiki)
+
+# TODO : écrire la fonction update_function
+
+cumulative_counts = pairs.updateStateByKey(update_function)
+cumulative_counts.pprint()
+
+ssc.start()
+ssc.awaitTermination()</code></pre>
+
+<div class="todo">
+  <strong>Écrivez la fonction <code>update_function</code></strong> qui sera passée à <code>updateStateByKey</code>. Elle reçoit deux arguments :
+  <ul>
+    <li><code>new_values</code> : la liste des valeurs (ici des <code>1</code>) apparues pour une clé donnée dans le batch courant ;</li>
+    <li><code>running_count</code> : l'état cumulé précédent pour cette clé, ou <code>None</code> si la clé apparaît pour la première fois.</li>
+  </ul>
+  La fonction doit retourner le nouvel état cumulé : la somme des <code>new_values</code> ajoutée à l'état précédent (en traitant le cas où <code>running_count</code> vaut <code>None</code>).
+</div>
+
+<p><strong>Observation attendue :</strong> les comptes s'accumulent entre les batches. Par exemple, si <code>frwiki</code> a 10 modifications dans le premier batch puis 8 dans le second, le second affichage donne <code>('frwiki', 18)</code>.</p>
+
+<div class="info">
+  Avant chaque nouvelle exécution, supprimez le répertoire de checkpoint (<code>rm -rf /tmp/wikimedia_dstream_checkpoint</code>), sinon Spark reprend l'état de l'exécution précédente.
+</div>
+
+</body>
+</html>
